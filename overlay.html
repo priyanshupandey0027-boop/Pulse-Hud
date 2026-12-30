@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en" class="overlay-html">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseHUD Overlay</title>
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/overlay.css" />
+</head>
+<body class="overlay-body">
+  <div id="hudAnchor" class="hud-anchor" title="Drag to reposition · Press L to cycle layout · Wheel to adjust opacity">
+    <div class="hud-controls" id="hudControls">
+      <button class="hud-ctrl-btn" id="btnCycleLayout" title="Cycle layout (L)">Layout</button>
+      <button class="hud-ctrl-btn" id="btnCycleTheme" title="Cycle theme (T)">Theme</button>
+      <button class="hud-ctrl-btn" id="btnToggleDemo" title="Toggle simulated load">Sim</button>
+    </div>
+
+    <div id="hudShell" class="hud-shell layout-card theme-cyber">
+      <div class="hud-top">
+        <span class="hud-brand"><span class="hud-live-dot"></span>PULSEHUD</span>
+        <span class="hud-badge" id="hudModeBadge">LIVE</span>
+      </div>
+
+      <div class="hud-metrics" id="hudMetrics"></div>
+
+      <div class="hud-graph-wrap" id="hudGraphWrap">
+        <canvas id="hudSparkCanvas"></canvas>
+      </div>
+
+      <div class="hud-alert-bar" id="hudAlertBar"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/overlay.js"></script>
+</body>
+</html>

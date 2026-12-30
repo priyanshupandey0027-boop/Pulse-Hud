@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseHUD — Memory & Thermal Overlay Analyzer</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#080a0f" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/dashboard.css" />
+</head>
+<body class="dashboard-body">
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="2 12 6 12 9 4 14 20 17 12 22 12"></polyline>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">
+            PULSEHUD
+            <span id="connPill" class="pill ok live-indicator">
+              <span class="pill-dot"></span>
+              <span id="connLabel">Connecting</span>
+            </span>
+          </div>
+          <div class="brand-sub" id="hostMeta">System Memory & Thermal Overlay Analyzer</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btnDemo" class="btn btn-sm" title="Switch to simulated gaming load to test alerts and overlay">
+          Simulate Load
+        </button>
+        <button id="btnPause" class="btn btn-sm" title="Pause / Resume live chart updates">
+          Pause
+        </button>
+        <button id="btnDiag" class="btn btn-sm" title="View hardware sensor diagnostics">
+          Sensors
+        </button>
+        <button id="btnExportCsv" class="btn btn-sm" title="Export telemetry session as CSV">
+          Export CSV
+        </button>
+        <button id="btnPopout" class="btn btn-sm" title="Open standalone frameless HUD window">
+          Pop-Out HUD
+        </button>
+        <button id="btnLaunchPip" class="btn btn-primary" title="Float an always-on-top overlay over games & apps">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+            <rect x="12" y="10" width="8" height="5" rx="1" fill="currentColor"></rect>
+          </svg>
+          Launch Floating Overlay
+        </button>
+      </div>
+    </header>
+
+    <!-- Status / Tip Banner -->
+    <div id="modeBanner" class="notice-banner hidden"></div>
+
+    <!-- KPI Cards -->
+    <section class="kpi-grid" aria-label="Primary telemetry metrics">
+      <article class="card kpi-card" id="cardRam" style="--accent: var(--ram)">
+        <div class="kpi-head">
+          <span class="kpi-label">System RAM</span>
+          <span class="kpi-source" id="srcRam">—</span>
+        </div>
+        <div class="kpi-main">
+          <div class="kpi-value" id="valRamPct">--<span class="kpi-unit">%</span></div>
+          <span class="pill ok" id="ramPressurePill">Healthy</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="barRam" style="width: 0%"></div></div>
+        <div class="kpi-sub">
+          <span class="mono" id="valRamGB">-- / -- GB</span>
+          <span class="mono" id="valRamSlope">0 MB/min</span>
+        </div>
+        <canvas class="kpi-spark" id="sparkRam"></canvas>
+      </article>
+
+      <article class="card kpi-card" id="cardGpuTemp" style="--accent: var(--gpu)">
+        <div class="kpi-head">
+          <span class="kpi-label">GPU Thermal</span>
+          <span class="kpi-source" id="srcGpu">—</span>
+        </div>
+        <div class="kpi-main">
+          <div class="kpi-value" id="valGpuTemp">--<span class="kpi-unit">°C</span></div>
+          <span class="pill" id="gpuTempPill">—</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="barGpuTemp" style="width: 0%"></div></div>
+        <div class="kpi-sub">
+          <span id="valGpuName" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px;">Detecting GPU…</span>
+          <span class="mono" id="valGpuPower">-- W</span>
+        </div>
+        <canvas class="kpi-spark" id="sparkGpuTemp"></canvas>
+      </article>
+
+      <article class="card kpi-card" id="cardCpuTemp" style="--accent: var(--cpu)">
+        <div class="kpi-head">
+          <span class="kpi-label">CPU Load / Temp</span>
+          <span class="kpi-source" id="srcCpu">—</span>
+        </div>
+        <div class="kpi-main">
+          <div class="kpi-value" id="valCpuPct">--<span class="kpi-unit">%</span></div>
+          <span class="pill" id="cpuTempPill">Temp N/A</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="barCpu" style="width: 0%"></div></div>
+        <div class="kpi-sub">
+          <span class="mono" id="valCpuMeta">-- cores</span>
+          <span class="mono" id="valCpuSpeed">-- MHz</span>
+        </div>
+        <canvas class="kpi-spark" id="sparkCpu"></canvas>
+      </article>
+
+      <article class="card kpi-card" id="cardVram" style="--accent: var(--vram)">
+        <div class="kpi-head">
+          <span class="kpi-label">GPU VRAM</span>
+          <span class="kpi-source" id="srcVram">GPU Mem</span>
+        </div>
+        <div class="kpi-main">
+          <div class="kpi-value" id="valVramPct">--<span class="kpi-unit">%</span></div>
+          <span class="pill" id="gpuUtilPill">Util --%</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="barVram" style="width: 0%"></div></div>
+        <div class="kpi-sub">
+          <span class="mono" id="valVramMB">-- / -- MB</span>
+          <span class="mono" id="valGpuClock">-- MHz</span>
+        </div>
+        <canvas class="kpi-spark" id="sparkVram"></canvas>
+      </article>
+    </section>
+
+    <!-- Main Timeline + Memory Breakdown -->
+    <section class="grid-main">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Live Memory & Thermal Timeline</h2>
+            <div class="card-subtitle">Left axis: utilization (%) · Right axis: temperature (°C) · Hover for exact values</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div class="chart-legend" id="chartLegend"></div>
+            <div class="seg-group" id="windowGroup">
+              <button class="seg-btn" data-win="60">1m</button>
+              <button class="seg-btn active" data-win="180">3m</button>
+              <button class="seg-btn" data-win="360">6m</button>
+            </div>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="timelineCanvas"></canvas>
+        </div>
+        <div class="chart-stats-row">
+          <div class="stat-mini">
+            <div class="stat-mini-label">RAM Peak / Avg</div>
+            <div class="stat-mini-val" id="statRam">-- / --</div>
+          </div>
+          <div class="stat-mini">
+            <div class="stat-mini-label">GPU Temp Peak / Avg</div>
+            <div class="stat-mini-val" id="statGpuTemp">-- / --</div>
+          </div>
+          <div class="stat-mini">
+            <div class="stat-mini-label">CPU Temp Peak / Avg</div>
+            <div class="stat-mini-val" id="statCpuTemp">-- / --</div>
+          </div>
+          <div class="stat-mini">
+            <div class="stat-mini-label">Samples Captured</div>
+            <div class="stat-mini-val" id="statSamples">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Memory Breakdown & Pressure</h2>
+            <div class="card-subtitle">Physical, standby cache, committed & pool allocation</div>
+          </div>
+        </div>
+        <div class="stack-bar" id="memStackBar" aria-label="Memory allocation bar">
+          <div class="stack-seg" id="segInUse" style="width:0%;background:var(--ram)"></div>
+          <div class="stack-seg" id="segStandby" style="width:0%;background:var(--vram)"></div>
+          <div class="stack-seg" id="segModified" style="width:0%;background:var(--warn)"></div>
+        </div>
+        <div class="mem-rows">
+          <div class="mem-row"><span class="mem-row-name"><span class="mem-dot" style="background:var(--ram)"></span>In Use</span><span class="mono" id="mInUse">--</span></div>
+          <div class="mem-row"><span class="mem-row-name"><span class="mem-dot" style="background:rgba(255,255,255,0.22)"></span>Available</span><span class="mono" id="mFree">--</span></div>
+          <div class="mem-row"><span class="mem-row-name"><span class="mem-dot" style="background:var(--vram)"></span>Standby / Cache</span><span class="mono" id="mStandby">--</span></div>
+          <div class="mem-row"><span class="mem-row-name"><span class="mem-dot" style="background:var(--cpu)"></span>Committed</span><span class="mono" id="mCommit">--</span></div>
+          <div class="mem-row"><span class="mem-row-name"><span class="mem-dot" style="background:var(--gpu)"></span>Paged Pool</span><span class="mono" id="mPaged">--</span></div>
+          <div class="mem-row"><span class="mem-row-name"><span class="mem-dot" style="background:var(--warn)"></span>Non-Paged Pool</span><span class="mono" id="mNonPaged">--</span></div>
+          <div class="mem-row"><span class="mem-row-name">Page Faults/s</span><span class="mono" id="mFaults">--</span></div>
+          <div class="mem-row"><span class="mem-row-name">Pagefile Cap</span><span class="mono" id="mPagefile">--</span></div>
+        </div>
+        <div class="pressure-meter">
+          <div>
+            <div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.06em;">Pressure Index</div>
+            <div id="pressureNote" style="font-size:12px;color:var(--text-muted);margin-top:2px;">Monitoring trend for spikes & leaks…</div>
+          </div>
+          <div style="text-align:right;">
+            <div class="pressure-score" id="pressureScore">--</div>
+            <span class="pill ok" id="pressureBadge">Healthy</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Thermal Gauges + Process Analyzer -->
+    <section class="grid-two">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Top Memory Processes</h2>
+            <div class="card-subtitle">Tracks working set & growth since session start to spot leaks</div>
+          </div>
+          <input id="procSearch" class="search-input" type="search" placeholder="Filter process or PID…" />
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Process</th>
+                <th class="num-col">PID</th>
+                <th class="num-col">RAM (MB)</th>
+                <th class="num-col">Private</th>
+                <th class="num-col">Session Δ</th>
+                <th class="num-col">Threads</th>
+              </tr>
+            </thead>
+            <tbody id="procBody">
+              <tr><td colspan="6" class="empty-state">Waiting for process telemetry…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Thermal Zones & Headroom</h2>
+            <div class="card-subtitle">Safe throttle headroom and per-core load distribution</div>
+          </div>
+          <button id="btnLhmTip" class="btn btn-sm btn-ghost">LHM Setup</button>
+        </div>
+        <div class="gauge-grid">
+          <div class="gauge-box">
+            <canvas class="gauge-canvas" id="gaugeGpu"></canvas>
+            <div class="gauge-title">GPU Core</div>
+            <div class="gauge-meta" id="gaugeGpuMeta">Headroom: —</div>
+          </div>
+          <div class="gauge-box">
+            <canvas class="gauge-canvas" id="gaugeCpu"></canvas>
+            <div class="gauge-title">CPU Package</div>
+            <div class="gauge-meta" id="gaugeCpuMeta">Headroom: —</div>
+          </div>
+        </div>
+        <div class="zones-list" id="zonesList"></div>
+        <div class="core-grid" id="coreGrid"></div>
+      </div>
+    </section>
+
+    <!-- Overlay Customizer Studio + Alerts -->
+    <section class="grid-equal">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Overlay HUD Studio</h2>
+            <div class="card-subtitle">Customize your floating game overlay, OBS Browser Source, or Always-On-Top HUD</div>
+          </div>
+          <span class="pill info" id="pipSupportBadge">Checking PiP…</span>
+        </div>
+        <div class="studio-grid">
+          <div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="ovLayout">Layout</label>
+                <select id="ovLayout">
+                  <option value="bar">Horizontal Bar</option>
+                  <option value="pill">Compact Pill</option>
+                  <option value="card" selected>Telemetry Card</option>
+                  <option value="stack">Vertical Stack</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ovTheme">Theme</label>
+                <select id="ovTheme">
+                  <option value="cyber" selected>Cyber Cyan</option>
+                  <option value="emerald">Emerald</option>
+                  <option value="amber">Tactical Amber</option>
+                  <option value="mono">Monochrome</option>
+                  <option value="stealth">Stealth Glass</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ovOpacity">Opacity <span class="mono" id="ovOpacityVal">84%</span></label>
+                <input id="ovOpacity" type="range" min="25" max="100" value="84" />
+              </div>
+              <div class="field">
+                <label for="ovScale">Scale <span class="mono" id="ovScaleVal">100%</span></label>
+                <input id="ovScale" type="range" min="75" max="150" value="100" />
+              </div>
+            </div>
+
+            <div class="field" style="margin-top:12px;">
+              <label>Visible Metrics</label>
+              <div class="toggle-chips" id="ovMetricsChips">
+                <button type="button" class="chip on" data-metric="ram">RAM</button>
+                <button type="button" class="chip on" data-metric="cpu">CPU</button>
+                <button type="button" class="chip on" data-metric="gpu">GPU °C</button>
+                <button type="button" class="chip on" data-metric="vram">VRAM</button>
+                <button type="button" class="chip" data-metric="cputemp">CPU °C</button>
+                <button type="button" class="chip" data-metric="power">Power</button>
+                <button type="button" class="chip on" data-metric="graph">Mini Graph</button>
+                <button type="button" class="chip on" data-metric="alerts">Alerts</button>
+                <button type="button" class="chip" data-metric="chroma">Green Chroma</button>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+              <button id="btnStudioPip" class="btn btn-primary btn-sm">Launch Always-On-Top PiP</button>
+              <button id="btnStudioOpen" class="btn btn-sm">Open /overlay</button>
+              <button id="btnCopyUrl" class="btn btn-sm">Copy OBS URL</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="preview-stage">
+              <iframe id="overlayPreviewFrame" class="preview-frame" title="Overlay HUD live preview"></iframe>
+            </div>
+            <div class="url-box">
+              <code id="overlayUrlCode"></code>
+              <button id="btnCopyUrlIcon" class="btn btn-sm">Copy</button>
+            </div>
+            <div class="dim" style="font-size:11px;margin-top:8px;">
+              <strong>Overlay tips:</strong> Use <em>Always-On-Top PiP</em> in Chrome/Edge over borderless games. For fullscreen capture, add the URL as an <strong>OBS Browser Source</strong> (transparent bg) or pin with PowerToys <span class="mono">Win+Ctrl+T</span>.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Smart Alerts & Anomaly Log</h2>
+            <div class="card-subtitle">Detects thermal warnings, memory surges, and sustained RAM leaks</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button id="btnClearAlerts" class="btn btn-sm btn-ghost">Clear</button>
+          </div>
+        </div>
+        <div class="form-grid" style="margin-bottom:12px;">
+          <div class="field">
+            <label for="thrRam">RAM Alert Threshold <span class="mono" id="thrRamVal">85%</span></label>
+            <input id="thrRam" type="range" min="50" max="98" value="85" />
+          </div>
+          <div class="field">
+            <label for="thrTemp">Temp Alert Threshold <span class="mono" id="thrTempVal">80°C</span></label>
+            <input id="thrTemp" type="range" min="60" max="95" value="80" />
+          </div>
+        </div>
+        <div class="alert-list" id="alertList">
+          <div class="empty-state">No anomalies detected. System memory and thermals are nominal.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Sensor Diagnostics Modal -->
+  <div id="diagModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="diagTitle">
+    <div class="modal-card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title" id="diagTitle">Hardware Sensor Diagnostics</h2>
+          <div class="card-subtitle">Shows live probe status and how to enable full motherboard/CPU/SSD temperatures</div>
+        </div>
+        <button id="btnCloseDiag" class="btn btn-sm">Close</button>
+      </div>
+      <div id="diagBody"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="/js/dashboard.js"></script>
+</body>
+</html>
