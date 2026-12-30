@@ -1,0 +1,9 @@
+{
+  "name": "PulseHUD — Memory & Thermal Overlay Analyzer",
+  "short_name": "PulseHUD",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080a0f",
+  "theme_color": "#080a0f",
+  "description": "Real-time system memory usage, leak detection, and GPU/CPU thermal overlay HUD for games and apps."
+}
